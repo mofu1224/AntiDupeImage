@@ -347,6 +347,72 @@ def test_structural_similarity_rejects_missing_or_invalid_layouts(
     )
 
 
+def make_detailed_image(size: tuple[int, int]) -> "Image.Image":
+    width, height = size
+    image = Image.new("RGB", size, (236, 232, 220))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((width * 0.1, height * 0.15, width * 0.55, height * 0.6), fill=(200, 60, 70))
+    draw.ellipse((width * 0.45, height * 0.35, width * 0.9, height * 0.9), fill=(40, 140, 90))
+    for offset in range(0, width, max(1, width // 12)):
+        draw.line((offset, 0, width - offset // 2, height), fill=(30, 80, 170), width=max(1, width // 200))
+    return image
+
+
+def test_large_image_hashes_match_downscaled_copy(tmp_path: Path) -> None:
+    large = tmp_path / "large.png"
+    small = tmp_path / "small.png"
+    image = make_detailed_image((2400, 1800))
+    image.save(large)
+    image.resize((600, 450), Image.Resampling.LANCZOS).save(small)
+
+    left = extract_image_features(large)
+    right = extract_image_features(small)
+
+    assert (left["width"], left["height"]) == (2400, 1800)
+    assert phash_distance(left, right) <= 2
+    assert dhash_distance(left, right) <= 2
+    assert whash_distance(left, right) <= 2
+    assert structural_similarity(left, right) >= 0.98
+
+
+def test_large_transparent_image_still_composites_alpha(tmp_path: Path) -> None:
+    opaque = tmp_path / "opaque.png"
+    transparent = tmp_path / "transparent.png"
+    Image.new("RGBA", (1600, 1200), (255, 0, 0, 255)).save(opaque)
+    Image.new("RGBA", (1600, 1200), (255, 0, 0, 0)).save(transparent)
+
+    left = extract_image_features(opaque)
+    right = extract_image_features(transparent)
+
+    assert (right["width"], right["height"]) == (1600, 1200)
+    assert histogram_similarity(left, right) < 0.9
+
+
+def test_large_image_exif_orientation_is_applied(tmp_path: Path) -> None:
+    path = tmp_path / "oriented-large.jpg"
+    exif = Image.Exif()
+    exif[274] = 6
+    make_detailed_image((1300, 700)).save(path, exif=exif)
+
+    feature = extract_image_features(path)
+
+    assert (feature["width"], feature["height"]) == (700, 1300)
+
+
+def test_previous_feature_revision_snapshot_still_verifies(tmp_path: Path) -> None:
+    path = tmp_path / "snapshot.png"
+    make_detailed_image((320, 240)).save(path)
+    snapshot = extract_image_features(path)
+    previous = {**snapshot, "feature_revision": "rgba-frames-playback-exif-checkerboard-v5"}
+
+    rendered = render_verified_snapshot_rgb(previous)
+
+    assert rendered.size == (320, 240)
+    assert extract_pixel_digest(path, feature_revision=previous["feature_revision"])[1] == (
+        snapshot["pixel_digest"]
+    )
+
+
 def test_lightweight_features_use_separate_revision_and_reduced_layout(tmp_path: Path) -> None:
     path = tmp_path / "pattern.png"
     image = Image.new("RGB", (160, 120), (245, 245, 245))

@@ -1101,6 +1101,50 @@ def test_group_members_must_match_recommended_keep_directly() -> None:
     assert math.isclose(float(groups[0]["score"]), 0.95)
 
 
+def test_same_resolution_keep_prefers_most_verified_matches_over_file_size() -> None:
+    # 1 = original, 2 = same-size sibling (e.g. burst shot) with a larger file,
+    # 3-5 = copies that only verify against the original.
+    features: list[dict[str, Any]] = [
+        {"image_id": 1, "width": 400, "height": 300, "file_size": 1_000},
+        {"image_id": 2, "width": 400, "height": 300, "file_size": 2_000},
+        {"image_id": 3, "width": 200, "height": 150, "file_size": 300},
+        {"image_id": 4, "width": 200, "height": 150, "file_size": 310},
+        {"image_id": 5, "width": 400, "height": 300, "file_size": 900},
+    ]
+    pairs: dict[tuple[int, int], dict[str, Any]] = {
+        (1, 2): {"score": 0.93, "reason": "small-difference"},
+        (1, 3): {"score": 0.96, "reason": "visual-hash"},
+        (1, 4): {"score": 0.95, "reason": "visual-hash"},
+        (1, 5): {"score": 0.97, "reason": "visual-hash"},
+        (2, 3): {"score": 0.92, "reason": "visual-hash"},
+    }
+
+    groups = _build_groups(features, pairs)
+
+    assert len(groups) == 1
+    assert groups[0]["recommended_keep_id"] == 1
+    assert {member["image_id"] for member in groups[0]["members"]} == {1, 2, 3, 4, 5}
+
+
+def test_higher_resolution_still_wins_keep_over_more_matches() -> None:
+    features: list[dict[str, Any]] = [
+        {"image_id": 1, "width": 800, "height": 600, "file_size": 100},
+        {"image_id": 2, "width": 400, "height": 300, "file_size": 5_000},
+        {"image_id": 3, "width": 200, "height": 150, "file_size": 50},
+        {"image_id": 4, "width": 200, "height": 150, "file_size": 60},
+    ]
+    pairs: dict[tuple[int, int], dict[str, Any]] = {
+        (1, 2): {"score": 0.95, "reason": "visual-hash"},
+        (2, 3): {"score": 0.95, "reason": "visual-hash"},
+        (2, 4): {"score": 0.95, "reason": "visual-hash"},
+    }
+
+    groups = _build_groups(features, pairs)
+
+    assert groups[0]["recommended_keep_id"] == 1
+    assert {member["image_id"] for member in groups[0]["members"]} == {1, 2}
+
+
 def test_visual_pair_generation_checks_for_cancellation() -> None:
     feature: dict[str, Any] = {
         "image_id": 1,

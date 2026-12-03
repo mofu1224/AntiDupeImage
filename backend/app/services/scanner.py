@@ -1298,7 +1298,11 @@ def _build_groups(
         adjacency.setdefault(left, []).append((right, meta))
         adjacency.setdefault(right, []).append((left, meta))
 
-    ordered_ids = sorted(feature_by_id, key=lambda image_id: feature_sort_score(feature_by_id[image_id]), reverse=True)
+    ordered_ids = sorted(
+        feature_by_id,
+        key=lambda image_id: _keep_priority(feature_by_id[image_id], len(adjacency.get(image_id, ()))),
+        reverse=True,
+    )
     unassigned = set(adjacency)
     groups: list[dict[str, Any]] = []
     for keep_id in ordered_ids:
@@ -1352,6 +1356,18 @@ def _build_groups(
         unassigned.difference_update(member_ids)
     groups.sort(key=lambda group: group["score"], reverse=True)
     return groups
+
+
+def _keep_priority(feature: dict[str, Any], verified_neighbors: int) -> tuple[int, int, int]:
+    """Order keep candidates: resolution first, then how many images verified against it.
+
+    Groups are stars around the keep, so among same-resolution candidates the one with
+    the most verified matches yields the most complete group. Previously file size broke
+    such ties, letting a near-identical sibling (e.g. a burst shot) become the keep and
+    split the original's copies across groups.
+    """
+    pixels = int(feature["width"]) * int(feature["height"])
+    return (pixels, verified_neighbors, int(feature["file_size"]))
 
 
 def _pair_key(left: int, right: int) -> tuple[int, int]:
