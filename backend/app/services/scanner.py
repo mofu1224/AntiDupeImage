@@ -85,7 +85,10 @@ PairKey = tuple[int, int]
 PairMeta = dict[str, Any]
 PairMap = dict[PairKey, PairMeta]
 LIGHTWEIGHT_MAX_CANDIDATES_PER_IMAGE = 8
-LIGHTWEIGHT_MAX_FEATURE_WORKERS = 2
+# Lightweight features are cheap per image, so it can use as many workers as the
+# standard default (at most 4) and still finish faster with less memory. The cap only
+# bounds larger ANTIDUPEIMAGE_FEATURE_WORKERS overrides.
+LIGHTWEIGHT_MAX_FEATURE_WORKERS = 4
 
 
 class ScanManager:

@@ -399,6 +399,19 @@ def test_large_image_exif_orientation_is_applied(tmp_path: Path) -> None:
     assert (feature["width"], feature["height"]) == (700, 1300)
 
 
+def test_banded_pixel_digest_matches_single_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "banded.png"
+    make_detailed_image((97, 61)).save(path)
+    single_pass = extract_pixel_digest(path)[1]
+
+    monkeypatch.setattr(feature_service, "_DIGEST_BAND_BYTES", 97 * 4 * 5)
+
+    assert extract_pixel_digest(path)[1] == single_pass
+    assert extract_image_features(path)["pixel_digest"] == single_pass
+
+
 def test_previous_feature_revision_snapshot_still_verifies(tmp_path: Path) -> None:
     path = tmp_path / "snapshot.png"
     make_detailed_image((320, 240)).save(path)

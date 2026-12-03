@@ -740,7 +740,8 @@ def test_lightweight_feature_workers_are_capped(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(scanner, "get_settings", lambda: SimpleNamespace(feature_workers=6))
 
-    assert _feature_workers_for_profile("lightweight", 10) == 2
+    assert _feature_workers_for_profile("lightweight", 10) == 4
+    assert _feature_workers_for_profile("lightweight", 3) == 3
     assert _feature_workers_for_profile("standard", 10) == 6
 
 

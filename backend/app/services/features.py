@@ -551,7 +551,7 @@ def _decoded_pixel_digest_and_first_frame(
             digest.update(height.to_bytes(8, "big", signed=False))
             if is_playback_animation:
                 _update_digest_metadata(digest, "duration", frame.info.get("duration"))
-            digest.update(normalized.tobytes())
+            _update_digest_pixels(digest, normalized, check_cancelled)
             if keep_first_frame and frame_count == 0:
                 first_frame = normalized
             else:
@@ -564,6 +564,32 @@ def _decoded_pixel_digest_and_first_frame(
         raise
     digest.update(frame_count.to_bytes(8, "big", signed=False))
     return digest.hexdigest(), first_frame
+
+
+_DIGEST_BAND_BYTES = 4 * 1024 * 1024
+
+
+def _update_digest_pixels(digest: Any, rgba: Image.Image, check_cancelled: Any | None) -> None:
+    """Feed ``rgba.tobytes()`` to the digest in row bands.
+
+    Raw RGBA bytes are rows concatenated without padding, so hashing consecutive row
+    bands yields the same digest as hashing ``tobytes()`` at once, without holding a
+    second (and, inside Pillow, a third) full-size copy of the pixels.
+    """
+    width, height = rgba.size
+    row_bytes = max(1, width * 4)
+    band_rows = max(1, _DIGEST_BAND_BYTES // row_bytes)
+    if band_rows >= height:
+        digest.update(rgba.tobytes())
+        return
+    for top in range(0, height, band_rows):
+        if check_cancelled is not None and top:
+            check_cancelled()
+        band = rgba.crop((0, top, width, min(height, top + band_rows)))
+        try:
+            digest.update(band.tobytes())
+        finally:
+            band.close()
 
 
 def _update_digest_metadata(digest: Any, name: str, value: Any) -> None:

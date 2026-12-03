@@ -15,7 +15,8 @@ Format follows Keep a Changelog conventions; versioning follows SemVer.
 - `THIRD_PARTY_NOTICES.md` component/copyright listing and `CHANGELOG.md`.
 
 ### Changed
-- 特徴抽出を軽量化。全解像度画像のコピーを減らし、視覚特徴は縮小画像（標準: 長辺1024px）から計算し、wHashは固定スケールで計算するように変更。ピクセル署名（完全一致判定・移動前の再検証）は従来と同一です。特徴キャッシュのリビジョンが変わるため、初回スキャンでは特徴を再計算します。
+- 特徴抽出を軽量化。全解像度画像のコピーを減らし、視覚特徴は縮小画像（標準: 長辺1024px）から計算し、wHashは固定スケールで計算するように変更。ピクセル署名（完全一致判定・移動前の再検証）は従来と同一です。特徴キャッシュのリビジョンが変わるため、初回スキャンでは特徴を再計算します。ピクセル署名は行ごとの帯に分けて計算し、画素データの全体コピーを持たないようにしました（署名値は同一）。
+- 軽量プロファイルの特徴抽出ワーカー上限を2から4に引き上げ。軽量化後も標準より速く、メモリ使用量も少ない状態を保ちます。
 - 同じ解像度の候補が複数あるとき、推奨保持画像として直接一致した画像が多い方を選ぶように変更。連写のような近い別画像が保持画像になり、同じ画像の複製が別グループに分かれる問題を軽減。
 - データの既定保存先をリポジトリ内の `data/` へ変更。CLIP/CUDAは `--ml` / `--cuda` で追加する構成に変更。
 - WebUI visual refresh (toned retro theme) with all class names, roles, wording, and layout variables preserved.
